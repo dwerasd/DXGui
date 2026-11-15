@@ -105,6 +105,9 @@ namespace dxgui
 		float m_fResizeStartW{ 0.0f };
 		float m_fMinColW{ 36.0f };
 		bool  m_bHeaderInteract{ true };	// 정렬/리사이즈 활성
+		bool  m_bHeaderSort{ true };		// 머리글 클릭 정렬 - false 면 경계 드래그 리사이즈만 남는다(m_bHeaderInteract 가 true 일 때)
+		void (*m_pColResizedFn)(int, float, void*){ nullptr };	// 리사이즈 드래그를 놓았을 때(폭이 바뀐 때만) 한 번 호출
+		void*  m_pColResizedCtx{ nullptr };
 		bool  m_bStretchLast{ false };		// 마지막 컬럼이 남은 본문폭을 채움(윈도우 ListView 식). 클리핑/수동조절 방지.
 		bool  m_bHeaderCenter{ false };		// 헤더 제목 가운데정렬(데이터 정렬과 무관)
 		// 다중 선택(기본 끔): 보통 클릭 = 그 행만 표시 + 선택, Ctrl+클릭 = 표시 토글, Shift+클릭 = 기준 행부터 범위 표시.
@@ -126,6 +129,10 @@ namespace dxgui
 		void SetRowAlt(bool _b)            { m_bRowAlt = _b; }
 		void SetGridLines(bool _b)         { m_bGridLines = _b; }
 		void SetHeaderInteract(bool _b)    { m_bHeaderInteract = _b; }	// 정렬/리사이즈 on/off
+		void SetHeaderSort(bool _b)        { m_bHeaderSort = _b; }		// 머리글 클릭 정렬 on/off(기본 on) - off 여도 경계 드래그 리사이즈는 SetHeaderInteract 를 따른다
+		// 컬럼 폭 드래그를 놓았을 때 한 번 호출(컬럼 인덱스, 새 폭 px, 컨텍스트). 폭이 바뀌지 않았으면 호출하지 않는다. 기본 null = 알림 없음.
+		using ColResizedFn = void (*)(int _nCol, float _fWidth, void* _pCtx);
+		void SetColResizedCallback(ColResizedFn _fn, void* _pCtx) { m_pColResizedFn = _fn; m_pColResizedCtx = _pCtx; }
 		void SetStretchLastColumn(bool _b) { m_bStretchLast = _b; }		// 마지막 컬럼 남은폭 채움(클리핑/수동조절 방지)
 		void SetHeaderCenter(bool _b)      { m_bHeaderCenter = _b; }		// 헤더 제목 가운데정렬
 		void SetMultiSelect(bool _b)       { m_bMulti = _b; }

@@ -444,7 +444,17 @@ namespace dxgui
 					if (fNw < m_fMinColW) { fNw = m_fMinColW; }
 					if (m_nResizeCol >= 0 && m_nResizeCol < nCols) { m_vCols[m_nResizeCol].fWidth = fNw; }
 				}
-				if (_ctx.IsMouseReleased(DXG_MOUSE_LEFT)) { m_bResizing = false; m_nResizeCol = -1; }
+				if (_ctx.IsMouseReleased(DXG_MOUSE_LEFT))
+				{
+					const int nDoneCol_ = m_nResizeCol;
+					m_bResizing = false; m_nResizeCol = -1;
+					// 놓는 순간 한 번 - 폭이 실제로 바뀐 때만 알린다(호출처가 즉시 영속하는 용도).
+					if (m_pColResizedFn != nullptr && nDoneCol_ >= 0 && nDoneCol_ < nCols
+						&& m_vCols[nDoneCol_].fWidth != m_fResizeStartW)
+					{
+						m_pColResizedFn(nDoneCol_, m_vCols[nDoneCol_].fWidth, m_pColResizedCtx);
+					}
+				}
 			}
 			else if (fMy >= abs_.y && fMy < abs_.y + fHeaderH && _ctx.IsMouseClicked(DXG_MOUSE_LEFT))
 			{
@@ -462,7 +472,7 @@ namespace dxgui
 					m_bResizing = true; m_nResizeCol = nBorder;
 					m_fResizeStartMx = fMx; m_fResizeStartW = m_vCols[nBorder].fWidth;
 				}
-				else if (nHitCol >= 0)	// 컬럼 클릭 → 정렬 토글
+				else if (nHitCol >= 0 && m_bHeaderSort)	// 컬럼 클릭 → 정렬 토글(m_bHeaderSort=false 면 아무 일도 하지 않는다)
 				{
 					if (m_nSortCol == nHitCol) { m_bSortAsc = !m_bSortAsc; }
 					else { m_nSortCol = nHitCol; m_bSortAsc = true; }
