@@ -202,6 +202,14 @@ namespace dxgui
 			m_vRows[_nRow][_nCol].nBadge = static_cast<uint8_t>(_kind);
 		}
 
+		// 셀 글자(범위 밖이면 빈 문자열). 머리글 정렬은 행을 옮기므로 호출처는 행 인덱스가 아니라 이 글자로 자기 모델과 맞춘다.
+		const std::wstring& CellText(int _nRow, int _nCol) const
+		{
+			static const std::wstring s_kEmpty;
+			if (_nRow < 0 || _nRow >= static_cast<int>(m_vRows.size())) { return s_kEmpty; }
+			if (_nCol < 0 || _nCol >= static_cast<int>(m_vRows[_nRow].size())) { return s_kEmpty; }
+			return m_vRows[_nRow][_nCol].sText;
+		}
 		size_t RowCount() const { return m_vRows.size(); }
 		size_t ColCount() const { return m_vCols.size(); }
 		int    SelectedRow() const { return m_nSelRow; }
