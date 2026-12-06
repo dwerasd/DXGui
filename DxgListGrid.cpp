@@ -45,14 +45,20 @@ namespace dxgui
 		}
 
 		// 셀 비교 - 둘 다 완전 숫자면 수치, 아니면 문자열(wcscmp). 음수=a<b.
+		// 천단위 쉼표와 끝의 '%' 하나는 무시한다("12,345", "+3.20%" 도 수치 비교).
 		int cellCompare_(const std::wstring& _a, const std::wstring& _b)
 		{
 			const auto parseNum = [](const std::wstring& _s, double& _out) -> bool
 			{
-				if (_s.empty()) { return false; }
+				if (_s.empty() || _s.size() >= 64) { return false; }
+				wchar_t buf_[64]{};
+				size_t n_ = 0;
+				for (const wchar_t c_ : _s) { if (c_ != L',') { buf_[n_++] = c_; } }
+				if (n_ > 0 && buf_[n_ - 1] == L'%') { buf_[--n_] = L'\0'; }
+				if (n_ == 0) { return false; }
 				wchar_t* pEnd = nullptr;
-				_out = ::wcstod(_s.c_str(), &pEnd);
-				return (pEnd != nullptr) && (*pEnd == L'\0');	// 전체가 숫자여야
+				_out = ::wcstod(buf_, &pEnd);
+				return (pEnd != nullptr) && (pEnd != buf_) && (*pEnd == L'\0');	// 전체가 숫자여야
 			};
 			double va = 0.0, vb = 0.0;
 			const bool na = parseNum(_a, va);
@@ -79,7 +85,18 @@ namespace dxgui
 			});
 	}
 
-	// 보통 좌클릭 행 선택 - 다중 선택이면 표시를 그 행 하나로, 선택이 바뀔 때만 OnSelect, OnClick 은 매번.
+	void C_DXG_LISTGRID::SortBy(int _nCol, bool _bAsc)
+	{
+		if (_nCol < 0 || _nCol >= static_cast<int>(m_vCols.size())) { return; }
+		m_nSortCol = _nCol;
+		m_bSortAsc = _bAsc;
+		this->sortRows_();
+		m_nSelRow = -1;
+		std::fill(m_vMark.begin(), m_vMark.end(), static_cast<uint8_t>(0));	// 정렬로 행이 바뀌었다
+		m_nAnchor = -1;
+	}
+
+	// 보통 좌클릭 행 선택 -다중 선택이면 표시를 그 행 하나로, 선택이 바뀔 때만 OnSelect, OnClick 은 매번.
 	void C_DXG_LISTGRID::pickRow_(int _r)
 	{
 		if (_r < 0 || _r >= static_cast<int>(m_vRows.size())) { return; }

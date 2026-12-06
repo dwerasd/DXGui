@@ -130,6 +130,8 @@ namespace dxgui
 		void SetGridLines(bool _b)         { m_bGridLines = _b; }
 		void SetHeaderInteract(bool _b)    { m_bHeaderInteract = _b; }	// 정렬/리사이즈 on/off
 		void ResetSort()                   { m_nSortCol = -1; m_bSortAsc = true; }	// 정렬 표시를 지운다(호출처가 행을 자기 순서로 다시 채울 때)
+		void SortBy(int _nCol, bool _bAsc);	// 머리글 클릭과 같은 정렬(선택 해제 포함)을 코드로
+		int  SortCol() const               { return m_nSortCol; }
 		void SetHeaderSort(bool _b)        { m_bHeaderSort = _b; }		// 머리글 클릭 정렬 on/off(기본 on) - off 여도 경계 드래그 리사이즈는 SetHeaderInteract 를 따른다
 		// 컬럼 폭 드래그를 놓았을 때 한 번 호출(컬럼 인덱스, 새 폭 px, 컨텍스트). 폭이 바뀌지 않았으면 호출하지 않는다. 기본 null = 알림 없음.
 		using ColResizedFn = void (*)(int _nCol, float _fWidth, void* _pCtx);
