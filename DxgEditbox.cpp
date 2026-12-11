@@ -5,7 +5,21 @@
 #include <cstdio>
 #include <cwchar>
 #include <cstdlib>
+#include <chrono>
 
+
+namespace
+{
+	// 캐럿 깜박임(벽시계 1초 주기, 0.5초 켜짐부터): 호스트가 입력 없을 때 프레임을 줄여도 주기가 늘지 않게 시각으로 센다.
+	// *_pBlink = 0 이면 포커스 직후 - 지금 시각(ms 하위 30비트)을 기준으로 저장하고 비트 30 을 세워 0 과 구별한다.
+	bool caret_on_(int* _pBlink)
+	{
+		const long long nTickMs_ = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		const int nNowMs_ = static_cast<int>(nTickMs_ & 0x3FFFFFFFll);
+		if (*_pBlink == 0) { *_pBlink = nNowMs_ | 0x40000000; }
+		return (((nNowMs_ - (*_pBlink & 0x3FFFFFFF)) & 0x3FFFFFFF) / 500) % 2 == 0;
+	}
+}
 
 namespace dxgui
 {
@@ -238,11 +252,10 @@ namespace dxgui
 					_DXG_POINT(fCx_ + fCompW_, fTextY_ + fFontH_ - 1.0f), m_BorderFocusColor, 1.0f);
 			}
 		}
-		// 캐럿 blink — 선택범위가 없을 때만(선택 중엔 하이라이트로 대체). 60 frame 주기.
+		// 캐럿 blink - 선택범위가 없을 때만(선택 중엔 하이라이트로 대체). 벽시계 주기(caret_on_), 포커스 때 m_nBlinkCnt=0 으로 켜짐부터 다시 시작.
 		if (m_bFocused)
 		{
-			m_nBlinkCnt = (m_nBlinkCnt + 1) % 60;
-			if (m_nBlinkCnt < 30 && !bHasSel_)
+			if (caret_on_(&m_nBlinkCnt) && !bHasSel_)
 			{
 				const float fCaretX_ = fTx0_ + caretX_(m_uCaret) - m_fScrollX + fCompW_;
 				_ctx.FillRect(_DXG_RECT(fCaretX_, fTextY_, 2.0f, fFontH_), m_BorderFocusColor);
