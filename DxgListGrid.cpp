@@ -44,7 +44,9 @@ namespace dxgui
 				std::chrono::steady_clock::now().time_since_epoch()).count());
 		}
 
-		// 셀 비교 - 둘 다 완전 숫자면 수치, 아니면 문자열(wcscmp). 음수=a<b.
+		// 셀 비교 - 숫자 셀은 항상 비숫자 셀보다 앞, 숫자끼리는 수치, 비숫자끼리는 문자열(wcscmp). 음수=a<b.
+		// 수치와 문자열 비교를 섞으면 엄격한 약순서가 깨져(예: "-3" < "+5" < "," < "-3") std::stable_sort 가 미정의 동작이 된다.
+		// NaN·무한대(wcstod 가 받는 "nan"/"inf"/"1e999")는 숫자로 보지 않는다.
 		// 천단위 쉼표와 끝의 '%' 하나는 무시한다("12,345", "+3.20%" 도 수치 비교).
 		int cellCompare_(const std::wstring& _a, const std::wstring& _b)
 		{
@@ -58,13 +60,33 @@ namespace dxgui
 				if (n_ == 0) { return false; }
 				wchar_t* pEnd = nullptr;
 				_out = ::wcstod(buf_, &pEnd);
-				return (pEnd != nullptr) && (pEnd != buf_) && (*pEnd == L'\0');	// 전체가 숫자여야
+				return (pEnd != nullptr) && (pEnd != buf_) && (*pEnd == L'\0') && std::isfinite(_out);	// 전체가 유한한 숫자여야
 			};
 			double va = 0.0, vb = 0.0;
 			const bool na = parseNum(_a, va);
 			const bool nb = parseNum(_b, vb);
 			if (na && nb) { return (va < vb) ? -1 : (va > vb) ? 1 : 0; }
+			if (na != nb) { return na ? -1 : 1; }
 			return ::wcscmp(_a.c_str(), _b.c_str());
+		}
+
+		// 값 없음 표시(빈 칸, 공백뿐인 칸, "-" 하나) - 정렬 방향과 무관하게 항상 맨 아래로 보낸다.
+		bool isSinkCell_(const std::wstring& _s)
+		{
+			size_t b_ = 0, e_ = _s.size();
+			while (b_ < e_ && _s[b_] == L' ') { ++b_; }
+			while (e_ > b_ && _s[e_ - 1] == L' ') { --e_; }
+			return (b_ == e_) || ((e_ - b_ == 1) && _s[b_] == L'-');
+		}
+
+		// 정렬 순서 - 값 없음 칸은 방향과 무관하게 맨 뒤(서로는 동치), 나머지는 cellCompare_ 에 방향만 적용. 엄격한 약순서.
+		bool cellLess_(const std::wstring& _a, const std::wstring& _b, bool _bAsc)
+		{
+			const bool sa = isSinkCell_(_a);
+			const bool sb = isSinkCell_(_b);
+			if (sa || sb) { return !sa && sb; }
+			const int cmp = cellCompare_(_a, _b);
+			return _bAsc ? (cmp < 0) : (cmp > 0);
 		}
 	}
 
@@ -80,8 +102,7 @@ namespace dxgui
 			{
 				const std::wstring& sa = (col < static_cast<int>(_a.size())) ? _a[col].sText : kEmpty;
 				const std::wstring& sb = (col < static_cast<int>(_b.size())) ? _b[col].sText : kEmpty;
-				const int cmp = cellCompare_(sa, sb);
-				return asc ? (cmp < 0) : (cmp > 0);
+				return cellLess_(sa, sb, asc);
 			});
 	}
 
