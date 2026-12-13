@@ -106,6 +106,7 @@ namespace dxgui
 		float m_fMinColW{ 36.0f };
 		bool  m_bHeaderInteract{ true };	// 정렬/리사이즈 활성
 		bool  m_bHeaderSort{ true };		// 머리글 클릭 정렬 - false 면 경계 드래그 리사이즈만 남는다(m_bHeaderInteract 가 true 일 때)
+		bool  m_bSortClear{ false };		// 내림차순인 정렬 머리글을 다시 누르면 정렬을 해제한다(정렬 없는 상태에서 시작하면 세 번째 클릭. 기본 끔 - 오름차순/내림차순 2단 토글)
 		void (*m_pColResizedFn)(int, float, void*){ nullptr };	// 리사이즈 드래그를 놓았을 때(폭이 바뀐 때만) 한 번 호출
 		void*  m_pColResizedCtx{ nullptr };
 		bool  m_bStretchLast{ false };		// 마지막 컬럼이 남은 본문폭을 채움(윈도우 ListView 식). 클리핑/수동조절 방지.
@@ -131,9 +132,11 @@ namespace dxgui
 		void SetHeaderInteract(bool _b)    { m_bHeaderInteract = _b; }	// 정렬/리사이즈 on/off
 		void ResetSort()                   { m_nSortCol = -1; m_bSortAsc = true; }	// 정렬 표시를 지운다(호출처가 행을 자기 순서로 다시 채울 때)
 		void SortBy(int _nCol, bool _bAsc);	// 머리글 클릭과 같은 정렬(선택 해제 포함)을 코드로
+		void HeaderSortClick(int _nCol);	// 머리글 클릭과 같은 토글(선택 해제 포함)을 코드로 - 범위 밖 컬럼이면 아무 일도 하지 않는다
 		int  SortCol() const               { return m_nSortCol; }
 		bool SortAsc() const               { return m_bSortAsc; }
 		void SetHeaderSort(bool _b)        { m_bHeaderSort = _b; }		// 머리글 클릭 정렬 on/off(기본 on) - off 여도 경계 드래그 리사이즈는 SetHeaderInteract 를 따른다
+		void SetHeaderSortClear(bool _b)   { m_bSortClear = _b; }		// 내림차순인 정렬 머리글을 다시 누르면 정렬 해제(정렬 없는 상태에서 시작하면 세 번째 클릭. 정렬 컬럼 -1, 행 순서는 그대로 - 호출처가 자기 순서로 다시 채운다). 기본 off
 		// 컬럼 폭 드래그를 놓았을 때 한 번 호출(컬럼 인덱스, 새 폭 px, 컨텍스트). 폭이 바뀌지 않았으면 호출하지 않는다. 기본 null = 알림 없음.
 		using ColResizedFn = void (*)(int _nCol, float _fWidth, void* _pCtx);
 		void SetColResizedCallback(ColResizedFn _fn, void* _pCtx) { m_pColResizedFn = _fn; m_pColResizedCtx = _pCtx; }

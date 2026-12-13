@@ -117,6 +117,21 @@ namespace dxgui
 		m_nAnchor = -1;
 	}
 
+	void C_DXG_LISTGRID::HeaderSortClick(int _nCol)
+	{
+		if (_nCol < 0 || _nCol >= static_cast<int>(m_vCols.size())) { return; }
+		if (m_nSortCol == _nCol)
+		{
+			if (m_bSortAsc) { m_bSortAsc = false; this->sortRows_(); }
+			else if (m_bSortClear) { m_nSortCol = -1; m_bSortAsc = true; }	// 정렬 해제 - 행은 다시 정렬하지 않는다(호출처가 자기 순서로 채운다)
+			else { m_bSortAsc = true; this->sortRows_(); }
+		}
+		else { m_nSortCol = _nCol; m_bSortAsc = true; this->sortRows_(); }
+		m_nSelRow = -1;
+		std::fill(m_vMark.begin(), m_vMark.end(), static_cast<uint8_t>(0));	// 정렬로 행이 바뀌었다
+		m_nAnchor = -1;
+	}
+
 	// 보통 좌클릭 행 선택 -다중 선택이면 표시를 그 행 하나로, 선택이 바뀔 때만 OnSelect, OnClick 은 매번.
 	void C_DXG_LISTGRID::pickRow_(int _r)
 	{
@@ -512,12 +527,7 @@ namespace dxgui
 				}
 				else if (nHitCol >= 0 && m_bHeaderSort)	// 컬럼 클릭 → 정렬 토글(m_bHeaderSort=false 면 아무 일도 하지 않는다)
 				{
-					if (m_nSortCol == nHitCol) { m_bSortAsc = !m_bSortAsc; }
-					else { m_nSortCol = nHitCol; m_bSortAsc = true; }
-					this->sortRows_();
-					m_nSelRow = -1;
-					std::fill(m_vMark.begin(), m_vMark.end(), static_cast<uint8_t>(0));	// 정렬로 행이 바뀌었다
-					m_nAnchor = -1;
+					this->HeaderSortClick(nHitCol);
 				}
 			}
 		}
