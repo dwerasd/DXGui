@@ -151,6 +151,13 @@ namespace dxgui
 			for (int r = 0; r < static_cast<int>(m_vMark.size()); ++r) { if (m_vMark[r] != 0) { v.push_back(r); } }
 			return v;
 		}
+		// 호출처가 행을 다시 채운 뒤 표시를 되살린다(다중 선택 전용, 범위 밖 행은 무시). 선택 행·Shift 기준 행은 바꾸지 않는다
+		void SetRowMarked(int _r, bool _bMark)
+		{
+			if (!m_bMulti || _r < 0 || _r >= static_cast<int>(m_vRows.size())) { return; }
+			if (m_vMark.size() != m_vRows.size()) { m_vMark.assign(m_vRows.size(), 0); }
+			m_vMark[_r] = _bMark ? 1 : 0;
+		}
 		void SetOnSelect(std::function<void(int)> _fn) { m_OnSelect = std::move(_fn); }
 		// 행 좌클릭 콜백 - 유효 행 클릭마다 발화(이미 선택된 행 재클릭 포함). 선택 갱신·OnSelect 뒤에 호출되며 OnSelect 를 대체하지 않는다.
 		// 포커스 중 위/아래 방향키로 행을 옮길 때도 발화한다(마우스 이벤트 없는 프레임 - 콜백 안에서 마우스 상태를 가정하지 말 것).
