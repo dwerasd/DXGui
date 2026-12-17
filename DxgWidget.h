@@ -37,6 +37,7 @@ namespace dxgui
 		DXG_WIDGET_BADGE      = 16,
 		DXG_WIDGET_STATCARD   = 17,
 		DXG_WIDGET_NAVLIST    = 18,
+		DXG_WIDGET_MEMOBOX    = 19,
 	};
 
 

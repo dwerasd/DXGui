@@ -260,6 +260,7 @@
     <ClInclude Include="DxgButton.h" />
     <ClInclude Include="DxgCheckbox.h" />
     <ClInclude Include="DxgEditbox.h" />
+    <ClInclude Include="DxgMemobox.h" />
     <ClInclude Include="DxgPanel.h" />
     <ClInclude Include="DxgManager.h" />
     <ClInclude Include="DxgScrollbar.h" />
@@ -292,6 +293,9 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="DxgEditbox.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="DxgMemobox.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="DxgPanel.cpp">
