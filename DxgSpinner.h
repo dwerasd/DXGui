@@ -46,6 +46,11 @@ namespace dxgui
 			if (v < m_nMin) { v = m_nMin; }
 			if (v > m_nMax) { v = m_nMax; }
 			this->setValue_(static_cast<int>(v));
+			if (m_bFocused)	// 편집 중 화살표: 표시 버퍼를 새 값(OnChange 가 고친 값 포함)으로 바꾼다 - 안 바꾸면 다음 화살표가 옛 버퍼를 다시 커밋해 값이 제자리·역행한다
+			{
+				wchar_t b[32]{}; ::swprintf_s(b, L"%d", *m_pData);
+				m_sBuf = b; m_uCaret = m_sBuf.size(); m_uSelAnchor = m_uCaret; m_bDragSel = false;
+			}
 		}
 
 	public:
