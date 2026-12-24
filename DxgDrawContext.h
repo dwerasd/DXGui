@@ -144,6 +144,10 @@ namespace dxgui
 		// 입력 캡처(모달) - 매니저가 메뉴 등 모달 오버레이 동안 켠다. 켜진 동안 마우스
 		// 조회(Hovered/Clicked/Down/Released)와 휠은 차단(아래 위젯 입력 억제). GetMousePos 는 유지.
 		virtual void SetInputCapture(bool _bCapture) = 0;
+
+		// 복사 + 성공 여부. 잘라내기는 이것이 true 일 때만 원문을 지운다(다른 프로그램이 클립보드를 잡고 있으면 실패한다).
+		// 실패를 알 수 없는 구현은 기본(항상 true)을 쓴다.
+		virtual bool TrySetClipboardText(const wchar_t* _pText) { this->SetClipboardText(_pText); return true; }
 	};
 
 } // namespace dxgui

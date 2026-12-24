@@ -24,9 +24,18 @@ namespace
 namespace dxgui
 {
 
+	void C_DXG_SPINNER::load_()
+	{
+		wchar_t b[32]{}; ::swprintf_s(b, L"%d", *m_pData);
+		m_sBuf = b;
+		m_sLoaded = m_sBuf;
+		m_bDotStop = false;
+	}
+
 	void C_DXG_SPINNER::commitBuf_()
 	{
-		if (m_pData == nullptr) { return; }
+		if (m_pData == nullptr || m_sBuf == m_sLoaded) { return; }
+		m_sLoaded = m_sBuf;
 		const long long v = static_cast<long long>(::wcstol(m_sBuf.c_str(), nullptr, 10));
 		long long c = v;
 		if (c < m_nMin) { c = m_nMin; }
@@ -41,8 +50,7 @@ namespace dxgui
 		{
 			if (!m_bFocused && m_pData != nullptr)
 			{
-				wchar_t b[32]{}; ::swprintf_s(b, L"%d", *m_pData);
-				m_sBuf = b; m_bFocused = true; m_nBlink = 0;
+				this->load_(); m_bFocused = true; m_nBlink = 0;
 			}
 			m_uSelAnchor = 0; m_uCaret = m_sBuf.size();	// Tab 진입 = 전체선택
 			m_bDragSel = false;
@@ -56,6 +64,14 @@ namespace dxgui
 	void C_DXG_SPINNER::Render(IDrawContext& _ctx, _DXG_POINT _origin)
 	{
 		if (!m_bVisible) { return; }
+
+		// 포커스만 있고 고치지 않은 동안 밖에서 바뀐 값은 바로 보인다(편집칸과 같은 규칙).
+		if (m_bFocused && m_pData != nullptr && m_sBuf == m_sLoaded && std::to_wstring(*m_pData) != m_sLoaded)
+		{
+			const bool bAll_ = (m_uSelAnchor == 0 && m_uCaret == m_sBuf.size());
+			this->load_();
+			if (bAll_) { m_uCaret = m_sBuf.size(); }
+		}
 
 		const _DXG_RECT abs_ = AbsRect(_origin);
 		const float fBtnW = 18.0f;
@@ -98,11 +114,11 @@ namespace dxgui
 		{
 			if (!m_bFocused && m_pData != nullptr)
 			{
-				wchar_t b[32]{}; ::swprintf_s(b, L"%d", *m_pData);
-				m_sBuf = b; m_bFocused = true; m_nBlink = 0;
+				this->load_(); m_bFocused = true; m_nBlink = 0;
 			}
 			m_uSelAnchor = 0; m_uCaret = m_sBuf.size();	// 전체선택
 			m_bDragSel = false;
+			m_bDotStop = false;
 		}
 		else if (m_bEnabled && _ctx.IsMouseClicked(DXG_MOUSE_LEFT))
 		{
@@ -114,9 +130,9 @@ namespace dxgui
 				const bool bShiftClick_ = _ctx.IsKeyDown(DXG_VK_SHIFT);
 				if (!m_bFocused && m_pData != nullptr)
 				{
-					wchar_t b[32]{}; ::swprintf_s(b, L"%d", *m_pData);
-					m_sBuf = b; m_bFocused = true; m_nBlink = 0;
+					this->load_(); m_bFocused = true; m_nBlink = 0;
 				}
+				m_bDotStop = false;
 				const size_t uHit_ = hitIdx_(_ctx.GetMousePos().x - fTx0);
 				m_uCaret = uHit_;
 				if (!(bShiftClick_ && bWasFocused_)) { m_uSelAnchor = uHit_; }	// Shift+클릭 → 앵커 유지(확장)
@@ -171,6 +187,12 @@ namespace dxgui
 			const bool bCtrl_  = _ctx.IsKeyDown(DXG_VK_CONTROL);
 			const bool bShift_ = _ctx.IsKeyDown(DXG_VK_SHIFT);
 
+			// 소수부 버리기는 다른 편집·이동 키나 선택 교체가 오면 끝난다.
+			if (bHasSel_ || (bCtrl_ && _ctx.IsKeyPressed('V'))
+				|| _ctx.IsKeyPressed(DXG_VK_BACK) || _ctx.IsKeyPressed(DXG_VK_DELETE)
+				|| _ctx.IsKeyPressed(DXG_VK_LEFT) || _ctx.IsKeyPressed(DXG_VK_RIGHT)
+				|| _ctx.IsKeyPressed(DXG_VK_HOME) || _ctx.IsKeyPressed(DXG_VK_END)) { m_bDotStop = false; }
+
 			// 클립보드 — Ctrl+C/X/V(숫자/부호만 필터).
 			if (bCtrl_ && _ctx.IsKeyPressed('C') && bHasSel_)
 			{
@@ -178,8 +200,10 @@ namespace dxgui
 			}
 			if (bCtrl_ && _ctx.IsKeyPressed('X') && bHasSel_)
 			{
-				_ctx.SetClipboardText(m_sBuf.substr(uSelL_, uSelR_ - uSelL_).c_str());
-				m_sBuf.erase(uSelL_, uSelR_ - uSelL_); m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
+				if (_ctx.TrySetClipboardText(m_sBuf.substr(uSelL_, uSelR_ - uSelL_).c_str()))	// 복사에 실패하면 글을 남긴다
+				{
+					m_sBuf.erase(uSelL_, uSelR_ - uSelL_); m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
+				}
 			}
 			if (bCtrl_ && _ctx.IsKeyPressed('V'))
 			{
@@ -215,7 +239,8 @@ namespace dxgui
 				const std::wstring sN(pTxt);
 				for (const wchar_t c : sN)
 				{
-					if (c == L'.') { break; }	// 붙여넣기와 같다(한 번에 들어온 글자 안에서만)
+					if (c == L'.') { m_bDotStop = true; }
+					if (m_bDotStop) { break; }	// 소수부 - 다음 프레임에 이어 친 것까지 버린다
 					const bool bDigit_ = (c >= L'0' && c <= L'9');
 					const bool bSign_  = (c == L'-' && m_uCaret == 0 && m_sBuf.find(L'-') == std::wstring::npos);
 					if (bDigit_ || bSign_) { m_sBuf.insert(m_uCaret, 1, c); ++m_uCaret; }

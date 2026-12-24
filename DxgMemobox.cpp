@@ -1,6 +1,7 @@
 ﻿// DxgMemobox.cpp
 // WU 15 여러 줄 메모 칸 - 설계지시서 6-2 가 동작 정본이다. 입력은 묶인 std::wstring 에 바로 쓴다(커밋 단계 없음).
 #include "DxgMemobox.h"
+#include "DxgCaretStop.h"
 #include "DxgKeys.h"
 
 #include <algorithm>
@@ -29,31 +30,7 @@ namespace
 		return (((nNowMs_ - (*_pBlink & 0x3FFFFFFF)) & 0x3FFFFFFF) / 500) % 2 == 0;
 	}
 
-	bool isHi_(wchar_t _c) { return _c >= 0xD800 && _c <= 0xDBFF; }
-	bool isLo_(wchar_t _c) { return _c >= 0xDC00 && _c <= 0xDFFF; }
 	bool isWordCh_(wchar_t _c) { return _c != L' ' && _c != L'\n'; }
-
-	// 캐럿 자리가 서로게이트 쌍 가운데면 쌍 앞으로 맞춘다
-	size_t snapStop_(const std::wstring& _s, size_t _u)
-	{
-		if (_u > 0 && _u < _s.size() && isLo_(_s[_u]) && isHi_(_s[_u - 1])) { return _u - 1; }
-		return _u;
-	}
-
-	// 한 글자(서로게이트 쌍은 쌍째) 앞·뒤 캐럿 자리
-	size_t prevStop_(const std::wstring& _s, size_t _u)
-	{
-		if (_u == 0) { return 0; }
-		if (_u >= 2 && isLo_(_s[_u - 1]) && isHi_(_s[_u - 2])) { return _u - 2; }
-		return _u - 1;
-	}
-
-	size_t nextStop_(const std::wstring& _s, size_t _u)
-	{
-		if (_u >= _s.size()) { return _s.size(); }
-		if (_u + 1 < _s.size() && isHi_(_s[_u]) && isLo_(_s[_u + 1])) { return _u + 2; }
-		return _u + 1;
-	}
 
 	// 입력 정규화 - "\r\n"·"\r" -> '\n', '\t' -> ' ', 그 밖 0x20 미만은 버린다
 	std::wstring normalize_(const std::wstring& _s)
@@ -92,7 +69,7 @@ namespace
 	float widthSum_(const std::wstring& _s, size_t _uBeg, size_t _uIdx, FW&& _fw)
 	{
 		float fSum_ = 0.0f;
-		for (size_t u_ = _uBeg; u_ < _uIdx; u_ = nextStop_(_s, u_)) { fSum_ += _fw(_s[u_]); }
+		for (size_t u_ = _uBeg; u_ < _uIdx; u_ = dxgui::nextStop_(_s, u_)) { fSum_ += _fw(_s[u_]); }
 		return fSum_;
 	}
 
@@ -107,7 +84,7 @@ namespace
 			const float fW_ = _fw(_s[u_]);
 			if (_fX < fAcc_ + fW_ * 0.5f) { return u_; }
 			fAcc_ += fW_;
-			u_ = nextStop_(_s, u_);
+			u_ = dxgui::nextStop_(_s, u_);
 		}
 		return _uLast;
 	}
@@ -118,7 +95,7 @@ namespace
 	{
 		const size_t uEnd_ = _vL[_uRow].m_uEnd;
 		const bool bSoft_ = (_uRow + 1 < _vL.size()) && (_vL[_uRow + 1].m_uBeg == uEnd_) && (uEnd_ > _vL[_uRow].m_uBeg);
-		return bSoft_ ? prevStop_(_s, uEnd_) : uEnd_;
+		return bSoft_ ? dxgui::prevStop_(_s, uEnd_) : uEnd_;
 	}
 }
 
@@ -424,8 +401,7 @@ namespace dxgui
 				}
 				if (bCtrl_ && _ctx.IsKeyPressed(kVkX_) && bSel_())
 				{
-					_ctx.SetClipboardText(toClip_(selText_()).c_str());
-					this->eraseSel_();
+					if (_ctx.TrySetClipboardText(toClip_(selText_()).c_str())) { this->eraseSel_(); }	// 복사에 실패하면 글을 남긴다
 				}
 				if (bCtrl_ && _ctx.IsKeyPressed(kVkV_))
 				{

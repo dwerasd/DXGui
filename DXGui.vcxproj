@@ -252,6 +252,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="DxgTypes.h" />
     <ClInclude Include="DxgKeys.h" />
+    <ClInclude Include="DxgCaretStop.h" />
     <ClInclude Include="DxgDrawContext.h" />
     <ClInclude Include="DxgTheme.h" />
     <ClInclude Include="DxgIcons.h" />

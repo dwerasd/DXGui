@@ -69,6 +69,18 @@ namespace dxgui
 			}
 		}
 
+		// 포커스를 가진 편집칸의 글을 바인딩 변수에 쓰고 포커스를 푼다 - 호스트가 창을 닫으며 상태를 저장하기 직전에 부른다.
+		// 편집칸만 본다(변수 쓰기뿐, 콜백 없음). 스피너는 확정이 OnChange 를 불러 닫는 중에 동작이 일어나므로 뺀다.
+		void CommitFocusedEdits()
+		{
+			std::vector<C_DXG_WIDGET*> vFoc_;
+			for (const std::unique_ptr<C_DXG_WIDGET>& pRoot_ : m_vRoots) { if (pRoot_) { pRoot_->CollectFocusable(vFoc_); } }
+			for (C_DXG_WIDGET* const pW_ : vFoc_)
+			{
+				if (pW_->GetType() == DXG_WIDGET_EDITBOX && pW_->IsFocused()) { pW_->SetFocused(false); }
+			}
+		}
+
 		// 열린 팝업(콤보/메뉴/색필드 드롭다운 등 모달)이 있는가 - 호스트가 휠 라우팅
 		// (모달 중 창 콘텐츠 스크롤 양보)에 사용. 가상함수 미추가(vtable/ABI 불변).
 		bool IsModalActive() const

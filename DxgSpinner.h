@@ -28,6 +28,8 @@ namespace dxgui
 		size_t       m_uSelAnchor;	// 선택 앵커(==m_uCaret 이면 선택 없음)
 		bool         m_bDragSel;	// 드래그 범위선택 중
 		int          m_nBlink;
+		std::wstring m_sLoaded;		// 값에서 읽어 온(또는 마지막으로 커밋한) 글. m_sBuf 와 다를 때만 사용자가 고친 것
+		bool         m_bDotStop;	// '.' 을 친 뒤 - 이어 치는 소수부를 버린다(72000.0 이 720000 이 되지 않게)
 
 		void setValue_(int _v)	// 클램프 후 적용 + onChange
 		{
@@ -36,7 +38,8 @@ namespace dxgui
 			if (_v > m_nMax) { _v = m_nMax; }
 			if (_v != *m_pData) { *m_pData = _v; if (m_OnChange) { m_OnChange(_v); } }
 		}
-		void commitBuf_();	// 버퍼 → 값
+		void load_();		// 값 -> 버퍼
+		void commitBuf_();	// 버퍼 -> 값(사용자가 고친 때만)
 
 		void step_(int _nDir)
 		{
@@ -48,8 +51,8 @@ namespace dxgui
 			this->setValue_(static_cast<int>(v));
 			if (m_bFocused)	// 편집 중 화살표: 표시 버퍼를 새 값(OnChange 가 고친 값 포함)으로 바꾼다 - 안 바꾸면 다음 화살표가 옛 버퍼를 다시 커밋해 값이 제자리·역행한다
 			{
-				wchar_t b[32]{}; ::swprintf_s(b, L"%d", *m_pData);
-				m_sBuf = b; m_uCaret = m_sBuf.size(); m_uSelAnchor = m_uCaret; m_bDragSel = false;
+				this->load_();
+				m_uCaret = m_sBuf.size(); m_uSelAnchor = m_uCaret; m_bDragSel = false;
 			}
 		}
 
@@ -70,6 +73,7 @@ namespace dxgui
 			, m_uSelAnchor(0)
 			, m_bDragSel(false)
 			, m_nBlink(0)
+			, m_bDotStop(false)
 		{
 		}
 

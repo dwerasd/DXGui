@@ -136,7 +136,11 @@ namespace dxgui
 			if (_ctx.IsKeyPressed(DXG_VK_ESCAPE)) { this->close_(); }
 		}
 
+		const bool bIdle_ = this->Focused_() && !this->Edited_();
+		const std::wstring sBefore_ = bIdle_ ? this->Buffer_() : std::wstring();
 		C_DXG_EDITBOX::Render(_ctx, _origin);
+		// 사용자가 고친 것이 아니라 밖에서 바뀐 값을 베이스가 다시 읽었다 - 닫혀 있던 목록이 저절로 열리지 않게 질의만 맞춘다.
+		if (bIdle_ && !m_bOpen && this->Focused_() && !this->Edited_() && this->Buffer_() != sBefore_) { m_sLastQuery = this->Buffer_(); }
 
 		if (!m_bVisible) { return; }
 

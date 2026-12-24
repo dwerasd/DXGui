@@ -202,10 +202,14 @@ namespace dxgui
 				const wchar_t* pClip = _ctx.GetClipboardText();
 				if (pClip != nullptr)
 				{
+					bool bFirst_ = true;	// 칸에는 늘 지금 색이 차 있다 - 받을 수 있는 첫 글자에서 비우고 새로 넣는다(받을 글자가 없으면 그대로)
 					for (const wchar_t c : std::wstring(pClip))
 					{
+						if (!accept_(c)) { continue; }
+						if (bFirst_) { pBuf->clear(); bFirst_ = false; }
 						if (pBuf->size() >= maxL) { break; }
-						if (accept_(c)) { *pBuf += bHexF ? static_cast<wchar_t>(::towupper(c)) : c; bDirty = true; }
+						*pBuf += bHexF ? static_cast<wchar_t>(::towupper(c)) : c;
+						bDirty = true;
 					}
 				}
 			}

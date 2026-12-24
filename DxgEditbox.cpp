@@ -1,5 +1,6 @@
 ﻿// DxgEditbox.cpp
 #include "DxgEditbox.h"
+#include "DxgCaretStop.h"
 #include "DxgKeys.h"
 
 #include <cstdio>
@@ -98,6 +99,22 @@ namespace dxgui
 	}
 
 
+	void C_DXG_EDITBOX::Load_()
+	{
+		m_sBuffer = DataToString_();
+		m_sLoaded = m_sBuffer;
+		m_bDotStop = false;
+	}
+
+
+	void C_DXG_EDITBOX::CommitIfEdited_()
+	{
+		if (m_sBuffer == m_sLoaded) { return; }
+		StringToData_();
+		m_sLoaded = m_sBuffer;
+	}
+
+
 	// 숫자만 추출 후 "YYYY-MM-DD" 형식 재구성. 8자리 초과는 잘림.
 	void C_DXG_EDITBOX::NormalizeYmdBuffer_()
 	{
@@ -121,6 +138,14 @@ namespace dxgui
 	void C_DXG_EDITBOX::Render(IDrawContext& _ctx, _DXG_POINT _origin)
 	{
 		if (!m_bVisible) { return; }
+
+		// 포커스만 있고 고치지 않은 동안 밖에서 바뀐 바인딩 값은 바로 보인다 - 커밋을 건너뛰므로 화면 글과 실제 값이 갈리지 않게.
+		if (m_bFocused && m_sBuffer == m_sLoaded && DataToString_() != m_sLoaded)
+		{
+			const bool bAll_ = (m_uSelAnchor == 0 && m_uCaret == m_sBuffer.size());
+			Load_();
+			if (bAll_) { m_uCaret = m_sBuffer.size(); }
+		}
 
 		const _DXG_RECT abs_ = AbsRect(_origin);
 		const bool  bHover_ = _ctx.IsMouseHovered(abs_);
@@ -149,8 +174,9 @@ namespace dxgui
 		{
 			size_t uBest_ = 0;
 			float  fBestD_ = (_localX < 0.0f) ? -_localX : _localX;
-			for (size_t i_ = 1; i_ <= m_sBuffer.size(); ++i_)
+			for (size_t i_ = 0; i_ < m_sBuffer.size();)
 			{
+				i_ = nextStop_(m_sBuffer, i_);
 				const float fW_ = caretX_(i_);
 				const float fD_ = (_localX < fW_) ? (fW_ - _localX) : (_localX - fW_);
 				if (fD_ <= fBestD_) { fBestD_ = fD_; uBest_ = i_; }
@@ -161,9 +187,10 @@ namespace dxgui
 		// ── 입력: 더블클릭(전체선택) / 클릭(캐럿) / 드래그(범위) / 외부클릭(커밋) ──
 		if (m_bEnabled && bHover_ && _ctx.IsMouseDoubleClicked(DXG_MOUSE_LEFT))
 		{
-			if (!m_bFocused) { m_bFocused = true; m_sBuffer = DataToString_(); m_nBlinkCnt = 0; }
+			if (!m_bFocused) { m_bFocused = true; Load_(); m_nBlinkCnt = 0; }
 			m_uSelAnchor = 0; m_uCaret = m_sBuffer.size();	// 전체선택
 			m_bDragSel = false;
+			m_bDotStop = false;
 		}
 		else if (_ctx.IsMouseClicked(DXG_MOUSE_LEFT))
 		{
@@ -171,7 +198,8 @@ namespace dxgui
 			{
 				const bool bWasFocused_ = m_bFocused;
 				const bool bShiftClick_ = _ctx.IsKeyDown(DXG_VK_SHIFT);
-				if (!m_bFocused) { m_bFocused = true; m_sBuffer = DataToString_(); m_nBlinkCnt = 0; }
+				if (!m_bFocused) { m_bFocused = true; Load_(); m_nBlinkCnt = 0; }
+				m_bDotStop = false;
 				const size_t uHit_ = bYmd_ ? m_sBuffer.size()
 					: hitIdx_(_ctx.GetMousePos().x - fTx0_ + m_fScrollX);
 				m_uCaret = uHit_;
@@ -181,7 +209,7 @@ namespace dxgui
 			}
 			else if (m_bFocused)	// 박스 밖 클릭 → 커밋 + 포커스 해제
 			{
-				StringToData_();
+				CommitIfEdited_();
 				m_bFocused = false;
 				m_bDragSel = false;
 			}
@@ -196,6 +224,8 @@ namespace dxgui
 		// 캐럿/앵커 클램프 후 선택범위 산출.
 		if (m_uCaret > m_sBuffer.size())     { m_uCaret = m_sBuffer.size(); }
 		if (m_uSelAnchor > m_sBuffer.size()) { m_uSelAnchor = m_sBuffer.size(); }
+		m_uCaret = snapStop_(m_sBuffer, m_uCaret);
+		m_uSelAnchor = snapStop_(m_sBuffer, m_uSelAnchor);
 		const size_t uSelL_ = (m_uSelAnchor < m_uCaret) ? m_uSelAnchor : m_uCaret;
 		const size_t uSelR_ = (m_uSelAnchor < m_uCaret) ? m_uCaret : m_uSelAnchor;
 		const bool   bHasSel_ = (uSelL_ != uSelR_);
@@ -270,6 +300,12 @@ namespace dxgui
 			const bool bCtrl_  = _ctx.IsKeyDown(DXG_VK_CONTROL);
 			const bool bShift_ = _ctx.IsKeyDown(DXG_VK_SHIFT);
 
+			// 정수 칸의 소수부 버리기는 다른 편집·이동 키나 선택 교체가 오면 끝난다.
+			if (bHasSel_ || (bCtrl_ && _ctx.IsKeyPressed('V'))
+				|| _ctx.IsKeyPressed(DXG_VK_BACK) || _ctx.IsKeyPressed(DXG_VK_DELETE)
+				|| _ctx.IsKeyPressed(DXG_VK_LEFT) || _ctx.IsKeyPressed(DXG_VK_RIGHT)
+				|| _ctx.IsKeyPressed(DXG_VK_HOME) || _ctx.IsKeyPressed(DXG_VK_END)) { m_bDotStop = false; }
+
 			// 클립보드 — Ctrl+C(복사)/X(잘라내기)/V(붙여넣기). Ctrl 조합 문자는 WM_CHAR(<0x20)
 			// 가 호스트에서 걸러지므로 텍스트입력 경로와 충돌 없음.
 			if (bCtrl_ && _ctx.IsKeyPressed('C') && bHasSel_)
@@ -278,9 +314,11 @@ namespace dxgui
 			}
 			if (bCtrl_ && _ctx.IsKeyPressed('X') && bHasSel_)
 			{
-				_ctx.SetClipboardText(m_sBuffer.substr(uSelL_, uSelR_ - uSelL_).c_str());
-				m_sBuffer.erase(uSelL_, uSelR_ - uSelL_);
-				m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
+				if (_ctx.TrySetClipboardText(m_sBuffer.substr(uSelL_, uSelR_ - uSelL_).c_str()))	// 복사에 실패하면 글을 남긴다
+				{
+					m_sBuffer.erase(uSelL_, uSelR_ - uSelL_);
+					m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
+				}
 			}
 			if (bCtrl_ && _ctx.IsKeyPressed('V'))
 			{
@@ -333,8 +371,9 @@ namespace dxgui
 				}
 				else if (m_uCaret > 0)
 				{
-					m_sBuffer.erase(m_uCaret - 1, 1);	// 캐럿 앞 1 코드유닛 제거
-					--m_uCaret; m_uSelAnchor = m_uCaret;
+					const size_t uFrom_ = prevStop_(m_sBuffer, m_uCaret);	// 캐럿 앞 한 글자(서로게이트 쌍은 쌍째)
+					m_sBuffer.erase(uFrom_, m_uCaret - uFrom_);
+					m_uCaret = uFrom_; m_uSelAnchor = uFrom_;
 				}
 			}
 			// Delete — 캐럿 뒤 1자(또는 선택범위). YMD 제외.
@@ -347,7 +386,7 @@ namespace dxgui
 				}
 				else if (m_uCaret < m_sBuffer.size())
 				{
-					m_sBuffer.erase(m_uCaret, 1);
+					m_sBuffer.erase(m_uCaret, nextStop_(m_sBuffer, m_uCaret) - m_uCaret);
 				}
 			}
 			// 텍스트 입력 큐 흡수(IME 결과 포함) — 선택범위가 있으면 교체 후 캐럿 삽입.
@@ -374,7 +413,8 @@ namespace dxgui
 				{
 					for (wchar_t c_ : sNew_)
 					{
-						if (c_ == L'.' && (m_DataType == DXG_EDIT_INT32 || m_DataType == DXG_EDIT_INT64)) { break; }	// 붙여넣기와 같다(한 번에 들어온 글자 안에서만)
+						if (c_ == L'.' && (m_DataType == DXG_EDIT_INT32 || m_DataType == DXG_EDIT_INT64)) { m_bDotStop = true; }
+						if (m_bDotStop) { break; }	// 정수 칸의 소수부 - 다음 프레임에 이어 친 것까지 버린다
 						bool bOk_;
 						if (m_DataType == DXG_EDIT_TEXT)
 						{
@@ -402,15 +442,15 @@ namespace dxgui
 			// 좌우 화살표 / Home / End — 캐럿 이동. Shift 동반 시 앵커 유지(선택 확장). YMD 제외.
 			if (!bYmd_)
 			{
-				if (_ctx.IsKeyPressed(DXG_VK_LEFT)  && m_uCaret > 0)               { --m_uCaret; if (!bShift_) { m_uSelAnchor = m_uCaret; } }
-				if (_ctx.IsKeyPressed(DXG_VK_RIGHT) && m_uCaret < m_sBuffer.size()) { ++m_uCaret; if (!bShift_) { m_uSelAnchor = m_uCaret; } }
+				if (_ctx.IsKeyPressed(DXG_VK_LEFT)  && m_uCaret > 0)               { m_uCaret = prevStop_(m_sBuffer, m_uCaret); if (!bShift_) { m_uSelAnchor = m_uCaret; } }
+				if (_ctx.IsKeyPressed(DXG_VK_RIGHT) && m_uCaret < m_sBuffer.size()) { m_uCaret = nextStop_(m_sBuffer, m_uCaret); if (!bShift_) { m_uSelAnchor = m_uCaret; } }
 				if (_ctx.IsKeyPressed(DXG_VK_HOME))  { m_uCaret = 0; if (!bShift_) { m_uSelAnchor = 0; } }
 				if (_ctx.IsKeyPressed(DXG_VK_END))   { m_uCaret = m_sBuffer.size(); if (!bShift_) { m_uSelAnchor = m_uCaret; } }
 			}
 			// 엔터 → 커밋 + 포커스 해제. (Tab 은 매니저가 포커스 순회로 소유)
 			if (_ctx.IsKeyPressed(DXG_VK_RETURN))
 			{
-				StringToData_();
+				CommitIfEdited_();
 				m_bFocused = false;
 				if (m_OnEnter) { m_OnEnter(); }	// 커밋 후 확정 콜백(종목적용 등)
 			}
@@ -422,13 +462,13 @@ namespace dxgui
 	{
 		if (_b)
 		{
-			if (!m_bFocused) { m_bFocused = true; m_sBuffer = DataToString_(); m_nBlinkCnt = 0; }
+			if (!m_bFocused) { m_bFocused = true; Load_(); m_nBlinkCnt = 0; }
 			m_uSelAnchor = 0; m_uCaret = m_sBuffer.size();	// Tab 진입 = 전체선택(관례)
 			m_bDragSel = false;
 		}
 		else if (m_bFocused)
 		{
-			StringToData_();
+			CommitIfEdited_();
 			m_bFocused = false;
 			m_bDragSel = false;
 		}

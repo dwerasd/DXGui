@@ -33,6 +33,9 @@
     <ClInclude Include="DxgKeys.h">
       <Filter>코어</Filter>
     </ClInclude>
+    <ClInclude Include="DxgCaretStop.h">
+      <Filter>코어</Filter>
+    </ClInclude>
     <ClInclude Include="DxgDrawContext.h">
       <Filter>코어</Filter>
     </ClInclude>

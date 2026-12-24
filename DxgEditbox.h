@@ -48,17 +48,19 @@ namespace dxgui
 		float        m_fScrollX;          // 가로 스크롤 오프셋(px) — 캐럿 가시화(ES_AUTOHSCROLL 등가)
 		E_DXG_TEXT_ALIGN m_eTextAlign;    // 텍스트 가로정렬(기본 좌). 텍스트가 박스보다 짧을 때만 적용.
 		std::function<void()> m_OnEnter;  // 엔터 커밋 콜백(없으면 무시)
+		std::wstring m_sLoaded;           // 바인딩 값에서 읽어 온(또는 마지막으로 커밋한) 글. m_sBuffer 와 다를 때만 사용자가 고친 것
+		bool         m_bDotStop;          // 정수 칸에 '.' 을 친 뒤 - 이어 치는 소수부를 버린다(72000.0 이 720000 이 되지 않게)
 
 	protected:
 		// 파생 위젯(자동완성 등)이 편집 상태를 읽고 텍스트를 프로그램적으로 확정하기 위한 접근자.
-		// 데이터 멤버 추가 없음 - 클래스 크기·기존 시그니처 불변(스테일 lib 소비자 보호).
 		const std::wstring& Buffer_() const { return m_sBuffer; }
 		bool       Focused_() const { return m_bFocused; }
+		bool       Edited_() const  { return m_sBuffer != m_sLoaded; }	// 사용자가 고쳤고 아직 커밋하지 않았나
 		size_t     Caret_() const   { return m_uCaret; }
 		FontHandle Font_() const    { return m_hFont; }
 		// 파생 위젯의 프로그램적 텍스트 치환(자동완성 확정) - 버퍼·캐럿·선택·바인딩을 함께 맞춘다.
 		void SetBufferAndCommit_(const std::wstring& _sText)
-		{ m_sBuffer = _sText; m_uCaret = m_sBuffer.size(); m_uSelAnchor = m_uCaret; StringToData_(); }
+		{ m_sBuffer = _sText; m_uCaret = m_sBuffer.size(); m_uSelAnchor = m_uCaret; StringToData_(); m_sLoaded = m_sBuffer; }
 		// 표시 문자열 → 바인딩 변수 (편집 종료 / 엔터).
 		void StringToData_();
 
@@ -79,6 +81,7 @@ namespace dxgui
 			, m_nBlinkCnt(0)
 			, m_fScrollX(0.0f)
 			, m_eTextAlign(DXG_TEXT_ALIGN_LEFT)
+			, m_bDotStop(false)
 		{
 		}
 
@@ -112,7 +115,7 @@ namespace dxgui
 		E_DXG_WIDGET_TYPE GetType() const override     { return DXG_WIDGET_EDITBOX; }
 		const char*       GetTypeName() const override { return "editbox"; }
 
-		// 포커스 순회(Tab) — 편집 위젯. SetFocused 는 진입=버퍼적재+전체선택 / 이탈=커밋.
+		// 포커스 순회(Tab) - 편집 위젯. SetFocused 는 진입=버퍼적재+전체선택 / 이탈=커밋(고친 때만).
 		bool AcceptsFocus() const override { return true; }
 		bool IsFocused() const override    { return m_bFocused; }
 		void SetFocused(bool _b) override;
@@ -122,6 +125,10 @@ namespace dxgui
 	private:
 		// 바인딩 변수 → 표시 문자열 (편집 시작/포커스 종료 시 동기).
 		std::wstring DataToString_() const;
+		// 포커스 진입 - 바인딩 값을 편집 버퍼로.
+		void Load_();
+		// 사용자가 글을 고친 때만 바인딩 변수에 쓴다 - 포커스만 얻었다 잃은 칸이 표시 자릿수로 줄인 값이나 옛 값을 되쓰지 않게.
+		void CommitIfEdited_();
 		// YMD 버퍼 정규화 — 숫자만 추출 후 "YYYY-MM-DD" 형식 재구성.
 		void NormalizeYmdBuffer_();
 	};
