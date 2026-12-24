@@ -296,6 +296,7 @@ namespace dxgui
 					for (const wchar_t c_ : std::wstring(pClip_))
 					{
 						if (c_ == L'\r' || c_ == L'\n' || c_ == L'\t') { continue; }
+						if (c_ == L'.' && (m_DataType == DXG_EDIT_INT32 || m_DataType == DXG_EDIT_INT64)) { break; }	// 정수 칸 - 소수부를 이어 붙이면 72000.0 이 720000 이 된다
 						bool bOk_;
 						if (bYmd_) { bOk_ = false; }	// YMD 는 붙여넣기 미지원(마스킹)
 						else if (m_DataType == DXG_EDIT_TEXT) { bOk_ = (m_sBuffer.size() < m_uTextMax); }
@@ -373,6 +374,7 @@ namespace dxgui
 				{
 					for (wchar_t c_ : sNew_)
 					{
+						if (c_ == L'.' && (m_DataType == DXG_EDIT_INT32 || m_DataType == DXG_EDIT_INT64)) { break; }	// 붙여넣기와 같다(한 번에 들어온 글자 안에서만)
 						bool bOk_;
 						if (m_DataType == DXG_EDIT_TEXT)
 						{

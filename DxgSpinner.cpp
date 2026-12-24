@@ -189,6 +189,7 @@ namespace dxgui
 					if (uSelL_ != uSelR_) { m_sBuf.erase(uSelL_, uSelR_ - uSelL_); m_uCaret = uSelL_; m_uSelAnchor = uSelL_; }
 					for (const wchar_t c : std::wstring(pClip_))
 					{
+						if (c == L'.') { break; }	// 정수 칸 - 소수부를 이어 붙이면 72000.0 이 720000 이 된다
 						const bool bDigit_ = (c >= L'0' && c <= L'9');
 						const bool bSign_  = (c == L'-' && m_uCaret == 0 && m_sBuf.find(L'-') == std::wstring::npos);
 						if (bDigit_ || bSign_) { m_sBuf.insert(m_uCaret, 1, c); ++m_uCaret; }
@@ -214,6 +215,7 @@ namespace dxgui
 				const std::wstring sN(pTxt);
 				for (const wchar_t c : sN)
 				{
+					if (c == L'.') { break; }	// 붙여넣기와 같다(한 번에 들어온 글자 안에서만)
 					const bool bDigit_ = (c >= L'0' && c <= L'9');
 					const bool bSign_  = (c == L'-' && m_uCaret == 0 && m_sBuf.find(L'-') == std::wstring::npos);
 					if (bDigit_ || bSign_) { m_sBuf.insert(m_uCaret, 1, c); ++m_uCaret; }
