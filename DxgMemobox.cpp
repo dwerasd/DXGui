@@ -410,7 +410,8 @@ namespace dxgui
 					this->insert_(sTyped_);
 				};
 				// 조합 중에 Ctrl+A 를 누르면 확정된 한글이 같은 프레임에 온다. 먼저 넣지 않으면 전체 선택을 그 글자가 덮어써 글이 다 지워진다
-				if (bCtrl_) { takeText_(); }
+				const bool bTextFirst_ = bCtrl_ && !_ctx.IsKeyPressed(kVkC_) && !_ctx.IsKeyPressed(kVkX_);	// 복사·잘라내기는 보이는 선택이 대상이라 글자를 뒤에 넣는다
+				if (bTextFirst_) { takeText_(); }
 
 				// 전체 선택 / 복사 / 잘라내기 / 붙여넣기 - 복사·잘라내기는 CRLF, 붙여넣기 정규화는 insert_ 가 한다
 				if (bCtrl_ && _ctx.IsKeyPressed(kVkA_))
@@ -461,7 +462,7 @@ namespace dxgui
 				}
 
 				// 글자 입력(IME 확정 포함) 먼저, 같은 프레임의 Enter 는 그 뒤에 - 한글 조합 확정 + Enter = "한" + 줄바꿈
-				if (!bCtrl_) { takeText_(); }
+				if (!bTextFirst_) { takeText_(); }
 				if (_ctx.IsKeyPressed(DXG_VK_RETURN)) { op_(E_DXG_EDIT_OP::OTHER); this->insert_(std::wstring(L"\n")); }
 				m_Undo.End(s_, m_uCaret, eOp_);
 

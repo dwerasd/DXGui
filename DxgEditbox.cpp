@@ -301,6 +301,16 @@ namespace dxgui
 			const bool bCtrl_  = _ctx.IsKeyDown(DXG_VK_CONTROL);
 			const bool bShift_ = _ctx.IsKeyDown(DXG_VK_SHIFT);
 			m_Undo.Begin(m_sBuffer, m_uCaret);
+			// 지금의 선택을 지운다. 같은 프레임의 앞 편집이 이미 지웠을 수 있어 위에서 재 둔 uSelL_/uSelR_ 를 쓰지 않는다
+			const auto eraseSel_ = [this]() -> bool
+			{
+				if (m_uCaret == m_uSelAnchor) { return false; }
+				const size_t uL_ = (m_uSelAnchor < m_uCaret) ? m_uSelAnchor : m_uCaret;
+				const size_t uR_ = (m_uSelAnchor < m_uCaret) ? m_uCaret : m_uSelAnchor;
+				m_sBuffer.erase(uL_, uR_ - uL_);
+				m_uCaret = uL_; m_uSelAnchor = uL_;
+				return true;
+			};
 			const bool bErase_ = _ctx.IsKeyPressed(DXG_VK_BACK) || _ctx.IsKeyPressed(DXG_VK_DELETE);
 			const bool bText_ = _ctx.PollTextInput() != nullptr;
 			const E_DXG_EDIT_OP eOp_ = (bHasSel_ || bCtrl_ || bErase_ == bText_) ? E_DXG_EDIT_OP::OTHER : (bText_ ? E_DXG_EDIT_OP::TYPE : E_DXG_EDIT_OP::ERASE);
@@ -330,11 +340,7 @@ namespace dxgui
 				const wchar_t* pClip_ = _ctx.GetClipboardText();
 				if (pClip_ != nullptr)
 				{
-					if (uSelL_ != uSelR_)	// 선택범위 교체(붙여넣기 직전 상태 기준)
-					{
-						m_sBuffer.erase(uSelL_, uSelR_ - uSelL_);
-						m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
-					}
+					(void)eraseSel_();	// 선택범위 교체
 					// 개행/탭 제외 + 타입 필터로 캐럿 위치 삽입.
 					for (const wchar_t c_ : std::wstring(pClip_))
 					{
@@ -361,11 +367,7 @@ namespace dxgui
 			// 백스페이스.
 			if (_ctx.IsKeyPressed(DXG_VK_BACK))
 			{
-				if (bHasSel_)	// 선택범위 → 통째 삭제
-				{
-					m_sBuffer.erase(uSelL_, uSelR_ - uSelL_);
-					m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
-				}
+				if (eraseSel_()) {}	// 선택범위는 통째 삭제
 				else if (bYmd_ && !m_sBuffer.empty())
 				{
 					// 숫자 한 자리 후퇴. dash 가 마지막이면 dash + 그 앞 숫자 함께 제거.
@@ -384,11 +386,7 @@ namespace dxgui
 			// Delete — 캐럿 뒤 1자(또는 선택범위). YMD 제외.
 			if (_ctx.IsKeyPressed(DXG_VK_DELETE) && !bYmd_)
 			{
-				if (bHasSel_)
-				{
-					m_sBuffer.erase(uSelL_, uSelR_ - uSelL_);
-					m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
-				}
+				if (eraseSel_()) {}
 				else if (m_uCaret < m_sBuffer.size())
 				{
 					m_sBuffer.erase(m_uCaret, nextStop_(m_sBuffer, m_uCaret) - m_uCaret);
@@ -398,11 +396,7 @@ namespace dxgui
 			const wchar_t* pTxt_ = _ctx.PollTextInput();
 			if (pTxt_ != nullptr)
 			{
-				if (bHasSel_)
-				{
-					m_sBuffer.erase(uSelL_, uSelR_ - uSelL_);
-					m_uCaret = uSelL_; m_uSelAnchor = uSelL_;
-				}
+				(void)eraseSel_();
 				const std::wstring sNew_(pTxt_);
 				if (bYmd_)
 				{
