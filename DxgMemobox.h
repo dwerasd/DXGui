@@ -7,6 +7,7 @@
 #include "DxgWidget.h"
 #include "DxgDrawContext.h"
 #include "DxgTheme.h"
+#include "DxgTextUndo.h"
 
 #include <string>
 #include <vector>
@@ -44,6 +45,7 @@ namespace dxgui
 		float         m_fLayoutScale;
 		float         m_fLineH;
 		std::unordered_map<wchar_t, float> m_mCharW;	// 글자 폭 캐시(글꼴·배율이 바뀌면 비운다)
+		C_DXG_TEXT_UNDO m_Undo;
 	public:
 		C_DXG_MEMOBOX();
 		~C_DXG_MEMOBOX() override = default;
@@ -53,6 +55,7 @@ namespace dxgui
 		void SetColors(_DXG_COLOR _bg, _DXG_COLOR _border, _DXG_COLOR _borderFocus, _DXG_COLOR _text)
 		{ m_BgColor = _bg; m_BorderColor = _border; m_BorderFocusColor = _borderFocus; m_TextColor = _text; }
 		void SetHint(const std::wstring& _s) { m_sHint = _s; }
+		void ClearUndo() { m_Undo.Reset((m_pText != nullptr) ? *m_pText : std::wstring()); }	// 묶인 글이 다른 대상의 글로 바뀌었다
 		size_t MaxUnits() const { return m_uMax; }
 		// 줄이 칸 높이를 넘는가 - 스크롤 창 호스트가 휠을 이 칸에 넘길지 정할 때 쓴다(wheelToWidget_)
 		bool CanScroll() const;

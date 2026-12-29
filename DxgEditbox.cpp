@@ -104,6 +104,7 @@ namespace dxgui
 		m_sBuffer = DataToString_();
 		m_sLoaded = m_sBuffer;
 		m_bDotStop = false;
+		m_Undo.Reset(m_sBuffer);
 	}
 
 
@@ -299,6 +300,10 @@ namespace dxgui
 		{
 			const bool bCtrl_  = _ctx.IsKeyDown(DXG_VK_CONTROL);
 			const bool bShift_ = _ctx.IsKeyDown(DXG_VK_SHIFT);
+			m_Undo.Begin(m_sBuffer, m_uCaret);
+			const bool bErase_ = _ctx.IsKeyPressed(DXG_VK_BACK) || _ctx.IsKeyPressed(DXG_VK_DELETE);
+			const bool bText_ = _ctx.PollTextInput() != nullptr;
+			const E_DXG_EDIT_OP eOp_ = (bHasSel_ || bCtrl_ || bErase_ == bText_) ? E_DXG_EDIT_OP::OTHER : (bText_ ? E_DXG_EDIT_OP::TYPE : E_DXG_EDIT_OP::ERASE);
 
 			// 정수 칸의 소수부 버리기는 다른 편집·이동 키나 선택 교체가 오면 끝난다.
 			if (bHasSel_ || (bCtrl_ && _ctx.IsKeyPressed('V'))
@@ -438,6 +443,15 @@ namespace dxgui
 					}
 					m_uSelAnchor = m_uCaret;
 				}
+			}
+			m_Undo.End(m_sBuffer, m_uCaret, eOp_);
+
+			// 전체 선택 / 되돌리기 / 다시 하기. 같은 프레임에 확정된 한글이 선택을 덮어쓰지 않게 글자 입력 뒤에 한다
+			if (bCtrl_ && _ctx.IsKeyPressed('A')) { m_uSelAnchor = 0; m_uCaret = m_sBuffer.size(); }
+			if (bCtrl_ && (_ctx.IsKeyPressed('Z') ? m_Undo.Undo(&m_sBuffer, &m_uCaret) : (_ctx.IsKeyPressed('Y') && m_Undo.Redo(&m_sBuffer, &m_uCaret))))
+			{
+				m_uSelAnchor = m_uCaret;
+				m_bDotStop = false;
 			}
 			// 좌우 화살표 / Home / End — 캐럿 이동. Shift 동반 시 앵커 유지(선택 확장). YMD 제외.
 			if (!bYmd_)

@@ -8,6 +8,7 @@
 #include "DxgWidget.h"
 #include "DxgDrawContext.h"
 #include "DxgTheme.h"
+#include "DxgTextUndo.h"
 
 #include <string>
 #include <functional>
@@ -50,6 +51,8 @@ namespace dxgui
 		std::function<void()> m_OnEnter;  // 엔터 커밋 콜백(없으면 무시)
 		std::wstring m_sLoaded;           // 바인딩 값에서 읽어 온(또는 마지막으로 커밋한) 글. m_sBuffer 와 다를 때만 사용자가 고친 것
 		bool         m_bDotStop;          // 정수 칸에 '.' 을 친 뒤 - 이어 치는 소수부를 버린다(72000.0 이 720000 이 되지 않게)
+
+		C_DXG_TEXT_UNDO m_Undo;           // 포커스를 얻을 때마다 새로 시작한다
 
 	protected:
 		// 파생 위젯(자동완성 등)이 편집 상태를 읽고 텍스트를 프로그램적으로 확정하기 위한 접근자.

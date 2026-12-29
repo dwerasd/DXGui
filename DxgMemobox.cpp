@@ -20,6 +20,8 @@ namespace
 	constexpr int kVkC_ = 0x43;
 	constexpr int kVkV_ = 0x56;
 	constexpr int kVkX_ = 0x58;
+	constexpr int kVkY_ = 0x59;
+	constexpr int kVkZ_ = 0x5A;
 
 	// 캐럿 깜박임(벽시계 1초 주기, 0.5초 켜짐부터) - 편집칸과 같은 주기. *_pBlink = 0 이면 포커스 직후라 지금 시각을 기준으로 저장한다.
 	bool caret_on_(int* _pBlink)
@@ -136,6 +138,7 @@ namespace dxgui
 		m_fPrefX = -1.0f;
 		m_bDragSel = false;
 		m_vLines.clear();
+		this->ClearUndo();
 	}
 
 	bool C_DXG_MEMOBOX::CanScroll() const
@@ -388,6 +391,27 @@ namespace dxgui
 					return s_.substr(uL_, uR_ - uL_);
 				};
 
+				m_Undo.Begin(s_, m_uCaret);
+				E_DXG_EDIT_OP eOp_ = E_DXG_EDIT_OP::OTHER;
+				int nOps_ = 0;
+				const auto op_ = [&eOp_, &nOps_](E_DXG_EDIT_OP _e) { eOp_ = (++nOps_ > 1) ? E_DXG_EDIT_OP::OTHER : _e; };	// 한 프레임에 편집이 겹치면 따로 한 단계
+				// 글자 입력(IME 확정 포함)
+				const auto takeText_ = [&]()
+				{
+					const wchar_t* pTxt_ = _ctx.PollTextInput();
+					if (pTxt_ == nullptr) { return; }
+					std::wstring sTyped_;
+					for (const wchar_t* pCh_ = pTxt_; *pCh_ != L'\0'; ++pCh_)
+					{
+						if (*pCh_ >= 0x20) { sTyped_.push_back(*pCh_); }
+					}
+					if (sTyped_.empty()) { return; }
+					op_(bSel_() ? E_DXG_EDIT_OP::OTHER : E_DXG_EDIT_OP::TYPE);
+					this->insert_(sTyped_);
+				};
+				// 조합 중에 Ctrl+A 를 누르면 확정된 한글이 같은 프레임에 온다. 먼저 넣지 않으면 전체 선택을 그 글자가 덮어써 글이 다 지워진다
+				if (bCtrl_) { takeText_(); }
+
 				// 전체 선택 / 복사 / 잘라내기 / 붙여넣기 - 복사·잘라내기는 CRLF, 붙여넣기 정규화는 insert_ 가 한다
 				if (bCtrl_ && _ctx.IsKeyPressed(kVkA_))
 				{
@@ -401,17 +425,18 @@ namespace dxgui
 				}
 				if (bCtrl_ && _ctx.IsKeyPressed(kVkX_) && bSel_())
 				{
-					if (_ctx.TrySetClipboardText(toClip_(selText_()).c_str())) { this->eraseSel_(); }	// 복사에 실패하면 글을 남긴다
+					if (_ctx.TrySetClipboardText(toClip_(selText_()).c_str())) { op_(E_DXG_EDIT_OP::OTHER); this->eraseSel_(); }	// 복사에 실패하면 글을 남긴다
 				}
 				if (bCtrl_ && _ctx.IsKeyPressed(kVkV_))
 				{
 					const wchar_t* pClip_ = _ctx.GetClipboardText();
-					if (pClip_ != nullptr) { this->insert_(std::wstring(pClip_)); }
+					if (pClip_ != nullptr) { op_(E_DXG_EDIT_OP::OTHER); this->insert_(std::wstring(pClip_)); }
 				}
 
 				// Backspace / Delete - 선택 삭제, 없으면 앞·뒤 한 글자(서로게이트 쌍은 쌍째, 줄바꿈 글자면 줄이 합쳐진다)
 				if (_ctx.IsKeyPressed(DXG_VK_BACK))
 				{
+					op_(bSel_() ? E_DXG_EDIT_OP::OTHER : E_DXG_EDIT_OP::ERASE);
 					if (bSel_()) { this->eraseSel_(); }
 					else if (m_uCaret > 0)
 					{
@@ -425,6 +450,7 @@ namespace dxgui
 				}
 				if (_ctx.IsKeyPressed(DXG_VK_DELETE))
 				{
+					op_(bSel_() ? E_DXG_EDIT_OP::OTHER : E_DXG_EDIT_OP::ERASE);
 					if (bSel_()) { this->eraseSel_(); }
 					else if (m_uCaret < s_.size())
 					{
@@ -435,17 +461,17 @@ namespace dxgui
 				}
 
 				// 글자 입력(IME 확정 포함) 먼저, 같은 프레임의 Enter 는 그 뒤에 - 한글 조합 확정 + Enter = "한" + 줄바꿈
-				const wchar_t* pTxt_ = _ctx.PollTextInput();
-				if (pTxt_ != nullptr)
+				if (!bCtrl_) { takeText_(); }
+				if (_ctx.IsKeyPressed(DXG_VK_RETURN)) { op_(E_DXG_EDIT_OP::OTHER); this->insert_(std::wstring(L"\n")); }
+				m_Undo.End(s_, m_uCaret, eOp_);
+
+				// 되돌리기 / 다시 하기
+				if (bCtrl_ && (_ctx.IsKeyPressed(kVkZ_) ? m_Undo.Undo(&s_, &m_uCaret) : (_ctx.IsKeyPressed(kVkY_) && m_Undo.Redo(&s_, &m_uCaret))))
 				{
-					std::wstring sTyped_;
-					for (const wchar_t* pCh_ = pTxt_; *pCh_ != L'\0'; ++pCh_)
-					{
-						if (*pCh_ >= 0x20) { sTyped_.push_back(*pCh_); }
-					}
-					if (!sTyped_.empty()) { this->insert_(sTyped_); }
+					m_uSelAnchor = m_uCaret;
+					m_fPrefX = -1.0f;
+					m_bCaretToView = true;
 				}
-				if (_ctx.IsKeyPressed(DXG_VK_RETURN)) { this->insert_(std::wstring(L"\n")); }
 
 				// 이동 키는 편집으로 바뀐 줄 배치를 기준으로 한다
 				this->relayout_(_ctx, fTextW_);
